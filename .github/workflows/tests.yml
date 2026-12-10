@@ -1,0 +1,33 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+      - name: Run the tests
+        run: python -m pytest
+      - name: Smoke-test the README commands from the repository root
+        run: |
+          python -m shoplearn train --fee 200 --days 2000 --seed 0 --out run.ckpt.json
+          python -m shoplearn train --fee 200 --days 1000 --seed 0 --resume run.ckpt.json --out run.ckpt.json
+          python -m shoplearn evaluate run.ckpt.json
+          python -m shoplearn compare --fee 200 --days 3000 --n-seeds 3
