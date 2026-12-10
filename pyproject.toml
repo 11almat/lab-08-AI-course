@@ -1,0 +1,11 @@
+[project]
+name = "shoplearn"
+version = "1.0.0"
+description = "Tabular Q-learning for the Lab 07 inventory shop, with checkpoints that resume exactly"
+requires-python = ">=3.12"
+dependencies = ["numpy==2.3.5"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"

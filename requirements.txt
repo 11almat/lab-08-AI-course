@@ -1,0 +1,2 @@
+# Runtime dependencies, pinned exactly. Install with: pip install -r requirements.txt
+numpy==2.3.5
