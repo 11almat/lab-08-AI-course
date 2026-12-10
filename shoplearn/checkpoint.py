@@ -75,6 +75,12 @@ def to_dict(trainer: Trainer) -> dict[str, Any]:
     return {"format": FORMAT, "version": VERSION, "sha256": digest, "body": body}
 
 
+def _current_umask() -> int:
+    mask = os.umask(0)
+    os.umask(mask)
+    return mask
+
+
 def save(trainer: Trainer, path: str | os.PathLike[str]) -> None:
     """Write ``trainer`` to ``path`` atomically (temporary file, then rename).
 
@@ -85,6 +91,7 @@ def save(trainer: Trainer, path: str | os.PathLike[str]) -> None:
     text = json.dumps(to_dict(trainer), allow_nan=False, indent=1) + "\n"
     fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent or ".")
     try:
+        os.chmod(tmp, 0o666 & ~_current_umask())  # mkstemp makes 0600; use normal permissions
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(text)
             handle.flush()
