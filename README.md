@@ -16,8 +16,8 @@ You need **Python 3.12** and git. Commands are for macOS/Linux; on Windows use
 `.venv\Scripts\activate` instead of `source .venv/bin/activate`.
 
 ```bash
-git clone https://github.com/<you>/<this-repository>.git
-cd <this-repository>
+git clone https://github.com/11almat/lab-08-AI-course.git
+cd lab-08-AI-course
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt          # numpy, pinned
