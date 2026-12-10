@@ -21,9 +21,9 @@ import numpy as np
 
 from shoplearn import GAMMA, __version__, checkpoint
 from shoplearn.checkpoint import CheckpointError
-from shoplearn.lab08_core import (describe_policy, greedy_policy, run_value_iteration,
-                                  score_policy)
-from shoplearn.learners import bellman_backup
+from shoplearn.lab08_core import (compare_strategies, describe_policy, greedy_policy,
+                                  run_value_iteration, score_policy)
+from shoplearn.learners import bellman_backup, epsilon_greedy, q_update
 from shoplearn.training import (DEFAULT_ALPHA, DEFAULT_EPSILON, DEFAULT_HALF_LIFE, Settings,
                                 Trainer)
 
@@ -118,6 +118,15 @@ def build_parser() -> argparse.ArgumentParser:
     evaluate = sub.add_parser("evaluate", help="score the greedy policy of a checkpoint (JSON)")
     evaluate.add_argument("file", metavar="FILE", help="checkpoint to evaluate")
     evaluate.set_defaults(handler=cmd_evaluate)
+
+    compare = sub.add_parser("compare", help="run the three routes of Lab 07 (JSON)")
+    compare.add_argument("--fee", type=non_negative_int, required=True,
+                         help="delivery fee (order_fixed_cost), integer >= 0")
+    compare.add_argument("--days", type=positive_int, required=True,
+                         help="days of experience for Q-learning, integer >= 1")
+    compare.add_argument("--n-seeds", type=seeds_count, required=True, dest="n_seeds",
+                         help="number of seeds 0..K-1 for the random routes, integer >= 2")
+    compare.set_defaults(handler=cmd_compare)
     return parser
 
 
@@ -184,6 +193,16 @@ def evaluation(trainer: Trainer) -> dict[str, object]:
         "rule": describe_policy(policy),
         "q_sha256": hashlib.sha256(q.tobytes()).hexdigest(),
     }
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    params = Settings(fee=args.fee, seed=0).params
+    result = compare_strategies(params, GAMMA, backup=bellman_backup,
+                                choose_action=epsilon_greedy, update=q_update,
+                                q_steps=args.days, seeds=tuple(range(args.n_seeds)))
+    print(json.dumps({"fee": args.fee, "days": args.days, "n_seeds": args.n_seeds,
+                      "optimum": result.optimum, "routes": result.rows()}))
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
