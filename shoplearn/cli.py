@@ -11,12 +11,19 @@ Exit codes: 0 success, 1 a checkpoint or file problem / mismatched resume, 2 a b
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import math
 import sys
 from collections.abc import Sequence
 
+import numpy as np
+
 from shoplearn import GAMMA, __version__, checkpoint
 from shoplearn.checkpoint import CheckpointError
+from shoplearn.lab08_core import (describe_policy, greedy_policy, run_value_iteration,
+                                  score_policy)
+from shoplearn.learners import bellman_backup
 from shoplearn.training import (DEFAULT_ALPHA, DEFAULT_EPSILON, DEFAULT_HALF_LIFE, Settings,
                                 Trainer)
 
@@ -108,6 +115,9 @@ def build_parser() -> argparse.ArgumentParser:
                        help=f"exploration rate in [0, 1] (default {DEFAULT_EPSILON})")
     train.set_defaults(handler=cmd_train)
 
+    evaluate = sub.add_parser("evaluate", help="score the greedy policy of a checkpoint (JSON)")
+    evaluate.add_argument("file", metavar="FILE", help="checkpoint to evaluate")
+    evaluate.set_defaults(handler=cmd_evaluate)
     return parser
 
 
@@ -145,6 +155,35 @@ def cmd_train(args: argparse.Namespace) -> int:
     print(f"trained days {before + 1}-{trainer.days_trained} "
           f"(fee {trainer.settings.fee}, seed {trainer.settings.seed}); saved {args.out}")
     return 0
+
+
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    trainer = checkpoint.load(args.file)
+    print(json.dumps(evaluation(trainer)))
+    return 0
+
+
+def evaluation(trainer: Trainer) -> dict[str, object]:
+    """The ``evaluate`` report: the greedy policy's score against value iteration's optimum."""
+    params, mask = trainer.params, trainer.mask
+    policy = greedy_policy(trainer.q, mask)
+    score = score_policy(params, policy, GAMMA)
+    optimum = run_value_iteration(params, GAMMA, bellman_backup).score
+    q = np.ascontiguousarray(trainer.q, dtype="<f8")
+    return {
+        "days_trained": trainer.days_trained,
+        "fee": trainer.settings.fee,
+        "seed": trainer.settings.seed,
+        "alpha": trainer.settings.alpha,
+        "half_life": "inf" if math.isinf(trainer.settings.half_life) else trainer.settings.half_life,
+        "epsilon": trainer.settings.epsilon,
+        "score": score,
+        "optimum": optimum,
+        "regret": optimum - score,
+        "policy": [int(a) for a in policy.probs.argmax(axis=1)],
+        "rule": describe_policy(policy),
+        "q_sha256": hashlib.sha256(q.tobytes()).hexdigest(),
+    }
 
 
 def main(argv: Sequence[str] | None = None) -> int:
